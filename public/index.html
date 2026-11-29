@@ -325,6 +325,13 @@ async function loadConns() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#set').classList.contains('on')) loadConns(); });
 
+/* Direct links: /#keys and /#settings open Settings (Keys is the first card), /#calls and /#today their tabs */
+function openFromLink() {
+  const t = { '#keys': 'set', '#settings': 'set', '#calls': 'jobs', '#today': 'brief' }[location.hash];
+  if (t) tab(t);
+}
+window.addEventListener('hashchange', openFromLink);
+
 async function boot() {
   drawChat();
   try {
@@ -337,6 +344,7 @@ async function boot() {
   try {
     const i = await api('/api/info');
     $('#mode').textContent = [i.ai ? 'Grok on' : 'Grok off', i.connectors ? 'Apps on' : null, i.servicetitan ? 'ServiceTitan on' : null].filter(Boolean).join(' · ');
+    openFromLink();
     $('#sys').textContent = `AI: ${i.ai ? 'Grok (' + i.model + ')' : 'off — paste your xAI key in Keys'}\nStorage: ${i.storage}\nServiceTitan: ${i.servicetitan || 'off'}\nConnected apps: ${i.connectors ? 'on' : 'off'}`;
   } catch (e) {
     if (e.message !== 'Please sign in') $('#mode').textContent = e.message;
