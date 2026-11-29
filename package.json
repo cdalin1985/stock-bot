@@ -15,5 +15,8 @@
   "dependencies": {
     "@composio/core": "^0.32.0",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

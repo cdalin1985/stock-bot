@@ -12,7 +12,7 @@ A Grok-powered (xAI API) operations assistant built for **Intermountain Heating 
 ```
 cd stock-bot && XAI_API_KEY=your_key APP_PASSWORD=choose_one npm start
 ```
-Then open http://localhost:3000. For local use without a password, add `ALLOW_NO_PASSWORD=1`. The hosted app always needs `APP_PASSWORD`. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4.7`, the current flagship listed at https://docs.x.ai/docs/models as of 2026-11-29.
+Then open http://localhost:3000. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4.7`, the current flagship listed at https://docs.x.ai/docs/models as of 2026-11-29.
 
 Install dependencies once with `npm install`.
 
@@ -46,9 +46,9 @@ The app runs on Render as a web service, with data in Neon Postgres (`DATABASE_U
 
 | Variable | Required | What it is |
 |---|---|---|
-| `SETUP_CODE` | for first run | One-time code that lets the owner create the staff password in the app. It stops working once a password exists. |
+| `SETUP_CODE` | for first run | One-time code that lets the first owner create their account in the app. It stops working once any account exists. |
 | `SECRETS_KEY` | yes, hosted | Encrypts API keys pasted in the app. Never change it, or pasted keys stop decrypting and must be pasted again. |
-| `APP_PASSWORD` | optional | Server-side staff password, accepted alongside the one set in the app. Without either, the API refuses every request. |
+| `APP_PASSWORD` | legacy | Old shared password. While no accounts exist, it lets the first person sign in as owner with a username of their choice. After that it's ignored. |
 | `DATABASE_URL` | yes, hosted | Postgres connection string. Without it, data goes to a local file, which Render wipes on each deploy. |
 | `XAI_API_KEY` | for AI | xAI key. Easier: paste it in the app under Settings → Keys. |
 | `COMPOSIO_API_KEY` | for connected apps | Composio key, or paste it in Settings → Keys |
@@ -56,4 +56,11 @@ The app runs on Render as a web service, with data in Neon Postgres (`DATABASE_U
 
 **Keys pasted in the app** are checked with xAI before saving (xAI key only), encrypted with AES-256-GCM, and never sent back to the browser. A key set as a Render environment variable always wins and can't be changed from the app.
 
-Wrong passwords are limited to 10 tries per 15 minutes per device.
+### Accounts
+Everyone signs in with their own username and password. **Owners** manage keys, business details, connected apps and the team (Settings → Team). **Staff** use the Assistant, Calls, and Today tabs, and can change their own password.
+- New or reset accounts get a one-time temporary password and must choose their own on first sign-in.
+- Turning off someone's access, resetting their password, or changing their role signs them out everywhere.
+- There's always at least one active owner, and owners can't demote or switch off themselves.
+- Sessions are HttpOnly, SameSite=Lax cookies that last 30 days. Only a SHA-256 of each session token is stored. Cross-site writes are rejected.
+- Wrong passwords are limited to 10 tries per 15 minutes per client, and 100 across all clients.
+- Each logged call records who logged it.
