@@ -12,7 +12,7 @@ A Grok-powered (xAI API) operations assistant built for **Intermountain Heating 
 ```
 cd stock-bot && XAI_API_KEY=your_key APP_PASSWORD=choose_one npm start
 ```
-Then open http://localhost:3000. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4`; confirm the current model id at https://docs.x.ai.
+Then open http://localhost:3000. For local use without a password, add `ALLOW_NO_PASSWORD=1`. The hosted app always needs `APP_PASSWORD`. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4`; confirm the current model id at https://docs.x.ai.
 
 Install dependencies once with `npm install`.
 
@@ -40,3 +40,16 @@ Grok can call tools in connected apps. For example, "what's on Keven's calendar 
 The bot is **read-only by default**. Tools that send, create, update or delete are hidden from the model, and any call to a tool that isn't enabled is refused. Set `COMPOSIO_ALLOW_WRITES=1` to allow actions. The bot is told to show a draft and get confirmation in chat first.
 
 All connections belong to one shared Composio user, `COMPOSIO_USER_ID` (default `intermountain-office`).
+
+## Hosting (works entirely from a phone)
+The app runs on Render as a web service, with data in Neon Postgres (`DATABASE_URL`). All keys are entered as environment variables in the Render dashboard, which works in iPhone Safari. Once it's live, open the site in Safari and tap Share → Add to Home Screen to get an app icon.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `APP_PASSWORD` | yes | Staff sign-in password. Until it's set, the API refuses every request. |
+| `DATABASE_URL` | yes, hosted | Postgres connection string. Without it, data goes to a local file, which Render wipes on each deploy. |
+| `XAI_API_KEY` | for AI | xAI key |
+| `COMPOSIO_API_KEY` | for connected apps | Composio key |
+| `ST_*` | for ServiceTitan | See the ServiceTitan section |
+
+Wrong passwords are limited to 10 tries per 15 minutes per device.
