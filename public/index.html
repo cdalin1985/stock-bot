@@ -31,7 +31,7 @@ input,textarea,select{width:100%;padding:9px;border:1px solid var(--line);border
 <textarea id="jn" rows="2" placeholder="What's going on? e.g. no heat, 2 yr old Trane, elderly owner"></textarea>
 <button id="add">Add to board</button></div><div id="board"></div></section>
 
-<section id="brief"><div class="card"><button id="gen">Generate today's briefing</button><div class="m" id="bout"></div></div></section>
+<section id="brief"><div class="card"><b>ServiceTitan customer lookup</b><div class="row"><input id="stq" placeholder="Name or phone"><button id="stgo">Search</button></div><div class="m" id="stout"></div></div><div class="card"><button id="gen">Generate today's briefing</button><div class="m" id="bout"></div></div></section>
 
 <section id="set"><div class="card"><b>Owner settings</b> — leave blank and the bot will say "the office will confirm" instead of guessing.
 <label>Office hours<input id="s_hours"></label><label>Diagnostic / trip fee<input id="s_diagnosticFee"></label>
@@ -60,6 +60,7 @@ $('#add').onclick=async()=>{try{await api('/api/jobs',{method:'POST',body:JSON.s
 $('#gen').onclick=async()=>{$('#bout').textContent='Working…';try{const r=await api('/api/briefing',{method:'POST'});$('#bout').textContent=r.reply+'\n\n— Raw board —\n'+r.facts}catch(e){$('#bout').textContent='Error: '+e.message}};
 const keys=['hours','diagnosticFee','afterHoursPolicy','maintenancePlan'];
 $('#saveS').onclick=async()=>{try{localStorage.setItem('pw',$('#pw').value)}catch{};const b={};keys.forEach(k=>b[k]=$('#s_'+k).value);try{await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});$('#sOk').textContent='Saved'}catch(e){$('#sOk').textContent=e.message}};
-api('/api/info').then(i=>$('#mode').textContent=i.ai?'· Grok connected':'· Demo mode (no API key)').catch(()=>{});
+$('#stgo').onclick=async()=>{$('#stout').textContent='Searching…';try{const r=await api('/api/st/customers?q='+encodeURIComponent($('#stq').value));$('#stout').textContent=r.length?r.map(c=>`#${c.id} ${c.name||''} ${c.address?.city||''}`).join('\n'):'No matches'}catch(e){$('#stout').textContent=e.message}};
+api('/api/info').then(i=>$('#mode').textContent=(i.ai?'· Grok connected':'· Demo mode (no API key)')+(i.servicetitan?' · ServiceTitan ('+i.servicetitan+')':' · ServiceTitan off')).catch(()=>{});
 api('/api/settings').then(s=>keys.forEach(k=>$('#s_'+k).value=s[k]||'')).catch(()=>{});
 </script></body></html>

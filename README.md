@@ -18,3 +18,12 @@ Then open http://localhost:3000. Without `XAI_API_KEY` it runs in demo mode: tri
 ```
 npm test
 ```
+
+## ServiceTitan (read-only, beta)
+Adds today's appointments and unpaid invoices from the last 30 days to the Daily Brief, plus customer lookup by name or phone.
+
+The client ID and secret come from a tenant admin, under ServiceTitan Settings → Integrations → API Application Access. The app key and tenant ID come from https://developer.servicetitan.io. Sandbox and production use separate credentials.
+```
+cd stock-bot && ST_ENV=integration ST_CLIENT_ID=... ST_CLIENT_SECRET=... ST_APP_KEY=... ST_TENANT_ID=... XAI_API_KEY=... npm start
+```
+The endpoint paths came from third-party sources, not ServiceTitan's official reference, so check them against the sandbox (`ST_ENV=integration`) before using `production`. Nothing is written back to ServiceTitan.

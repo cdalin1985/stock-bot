@@ -8,6 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const { systemPrompt, company } = require('./knowledge');
 const { triage } = require('./triage');
+const ST = require('./servicetitan');
+const st = ST.fromEnv();
 
 const PORT = process.env.PORT || 3000;
 const XAI_KEY = process.env.XAI_API_KEY || '';
@@ -72,7 +74,7 @@ const server = http.createServer(async (req, res) => {
     const db = load();
     const route = `${req.method} ${url.pathname}`;
 
-    if (route === 'GET /api/info') return send(res, 200, { company, ai: !!XAI_KEY, model: MODEL, locked: !!ACCESS });
+    if (route === 'GET /api/info') return send(res, 200, { company, ai: !!XAI_KEY, model: MODEL, servicetitan: st ? (process.env.ST_ENV || 'integration') : null, locked: !!ACCESS });
     if (route === 'GET /api/jobs') return send(res, 200, db.jobs);
     if (route === 'POST /api/jobs') {
       const b = await readBody(req);
@@ -99,9 +101,23 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { reply: await grok(msgs, db.settings) });
     }
     if (route === 'POST /api/briefing') {
-      const facts = briefingFacts(db);
+      let facts = briefingFacts(db);
+      if (st) {
+        try { facts += '\n\n' + await ST.daySnapshot(st); }
+        catch (e) { facts += `\n\nServiceTitan unavailable: ${e.message}`; }
+      }
       const reply = await grok([{ role: 'user', content: `Write today's morning briefing for the owners and dispatch from these facts only. Prioritize safety and no-heat calls.\n${facts}` }], db.settings);
       return send(res, 200, { facts, reply });
+    }
+    if (route === 'GET /api/st/customers') {
+      if (!st) return send(res, 503, { error: 'ServiceTitan not configured' });
+      const q = url.searchParams.get('q') || '';
+      const byPhone = /\d{7,}/.test(q.replace(/\D/g, ''));
+      return send(res, 200, await st.findCustomers(byPhone ? { phone: q.replace(/\D/g, '') } : { name: q }));
+    }
+    if (route === 'GET /api/st/today') {
+      if (!st) return send(res, 503, { error: 'ServiceTitan not configured' });
+      return send(res, 200, { snapshot: await ST.daySnapshot(st) });
     }
     send(res, 404, { error: 'unknown route' });
   } catch (e) {
