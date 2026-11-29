@@ -5,11 +5,14 @@
 const { company } = require('./knowledge');
 
 const RULES = [
-  { level: 'EMERGENCY', re: /\b(gas smell|smell gas|smells like gas|carbon monoxide|co alarm|co detector)\b/i,
+  { level: 'EMERGENCY',
+    re: /\b(smell(s|ed|ing)?( of| like)? (natural |propane )?gas|gas (smell|leak|leaking|odou?r)|leaking gas|rotten eggs?|carbon monoxide|co (alarm|detector))\b/i,
     action: 'Safety script: leave the building, call 911 and NorthWestern Energy. Dispatch only after cleared.' },
-  { level: 'URGENT', re: /\b(no heat|furnace (won'?t|not|isn'?t) (start|work|turn)|heat (is )?out|frozen|pipes? froze|boiler down)\b/i,
+  { level: 'URGENT',
+    re: /\b(no heat|heat(ing)? (is )?(out|off)|frozen|froze|(furnace|heater|boiler|heat pump|heat)\b[^.]{0,25}\b(won'?t|wont|not|isn'?t|doesn'?t|stopped|quit|died|broke|broken))/i,
     action: 'Same-day dispatch. Ask about elderly/infants/pets in home.' },
-  { level: 'HIGH', re: /\b(no (ac|a\/c|air|cool)|water leak|leaking|tripping breaker|burning smell)\b/i,
+  { level: 'HIGH',
+    re: /\b(no (ac|a\/c|air|cool)|(ac|a\/c|air conditioner|air conditioning|cooling)\b[^.]{0,25}\b(won'?t|wont|not|isn'?t|doesn'?t|stopped|quit|died|broke|broken)|water leak|leaking|tripping breaker|burning smell)/i,
     action: 'Schedule within 24h. Burning smell: advise shutting system off.' },
   { level: 'SALES', re: /\b(quote|estimate|replace|new system|install|geothermal|heat pump|mini.?split|financing)\b/i,
     action: 'Route to comfort advisor / estimator. Mention financing on qualifying equipment.' },
