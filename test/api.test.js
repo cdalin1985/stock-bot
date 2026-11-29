@@ -145,5 +145,7 @@ test('static files: content types and no path traversal', async () => {
     assert.equal((await s.call('/manifest.webmanifest')).headers.get('content-type'), 'application/manifest+json');
     assert.equal((await s.call('/..%2fserver.js')).status, 404);
     assert.equal((await s.call('/../package.json')).status, 404);
+    const back = await fetch(s.base + '/connected?status=success', { redirect: 'manual' });
+    assert.equal(back.status, 302); assert.equal(back.headers.get('location'), '/#settings');
   } finally { s.stop(); }
 });

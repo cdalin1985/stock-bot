@@ -53,10 +53,20 @@ function createConnectors(cfg) {
           && String(a.status || 'ACTIVE').toUpperCase() === 'ACTIVE'),
       }));
     },
-    /** Start OAuth for a toolkit; returns the URL the owner opens to connect. */
-    async connect(slug) {
+    /**
+     * Start sign-in for a toolkit; returns the URL the owner opens to connect.
+     * Uses connectedAccounts.link() (Composio's replacement for the deprecated
+     * initiate()/authorize() path) with a Composio-managed auth config, creating
+     * that config the first time. callbackUrl is where Composio sends the user after.
+     */
+    async connect(slug, callbackUrl) {
       if (!cfg.toolkits.includes(slug)) throw new Error(`Toolkit ${slug} is not in COMPOSIO_TOOLKITS`);
-      const req = await composio.toolkits.authorize(userId, slug);
+      const list = await composio.authConfigs.list({ toolkit: slug });
+      const existing = (list.items || []).find((a) => (a.toolkit?.slug || '').toLowerCase() === slug && a.status !== 'DISABLED');
+      const authConfigId = existing ? existing.id
+        : (await composio.authConfigs.create(slug, { type: 'use_composio_managed_auth', name: slug })).id;
+      const req = await composio.connectedAccounts.link(userId, authConfigId, callbackUrl ? { callbackUrl } : undefined);
+      if (!req.redirectUrl) throw new Error('Composio did not return a sign-in link');
       cache = null;
       return req.redirectUrl;
     },

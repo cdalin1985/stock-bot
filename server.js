@@ -63,6 +63,14 @@ function passwordOk(given) {
   return !!ok;
 }
 
+/** The app's public origin, for links that send people back here (e.g. after connecting Gmail). */
+function publicBase(req) {
+  const fromEnv = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  return `${proto}://${req.headers.host}`;
+}
+
 /** Serve a file from public/; false when it doesn't exist. */
 function staticFile(res, pathname) {
   const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
@@ -184,7 +192,7 @@ async function api(req, res, url) {
   }
   if (req.method === 'POST' && /^\/api\/connectors\/[a-z0-9_]+\/connect$/.test(url.pathname)) {
     if (!rt.connectors) return send(res, 503, { error: 'Add your Composio key in Settings → Keys first.' });
-    return send(res, 200, { url: await rt.connectors.connect(url.pathname.split('/')[3]) });
+    return send(res, 200, { url: await rt.connectors.connect(url.pathname.split('/')[3], `${publicBase(req)}/connected`) });
   }
   if (route === 'GET /api/st/customers') {
     if (!rt.st) return send(res, 503, { error: 'ServiceTitan not configured' });
@@ -203,6 +211,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+    // Landing spot after Composio sign-in (it may append ?status=...): back to Settings.
+    if (url.pathname === '/connected') { res.writeHead(302, { Location: '/#settings' }); return res.end(); }
     if (!url.pathname.startsWith('/api/')) {
       if (req.method === 'GET' && staticFile(res, url.pathname)) return;
       return send(res, 404, 'Not found', 'text/plain');

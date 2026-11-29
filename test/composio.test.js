@@ -8,8 +8,14 @@ function fakeSdk(log) {
   class Composio {
     constructor(o) { this.provider = o.provider; }
     tools = { get: async (uid, o) => { log.push(['get', uid, o.toolkits]); return [tool('GMAIL_FETCH_EMAILS'), tool('GMAIL_SEND_EMAIL'), tool('GOOGLECALENDAR_EVENTS_LIST')]; } };
-    connectedAccounts = { list: async () => ({ items: [{ toolkit: { slug: 'gmail' }, status: 'ACTIVE' }] }) };
-    toolkits = { authorize: async (uid, slug) => ({ redirectUrl: `https://connect.example/${slug}` }) };
+    authConfigs = {
+      list: async (q) => { log.push(['acList', q.toolkit]); return { items: q.toolkit === 'gmail' ? [{ id: 'ac_gmail', toolkit: { slug: 'gmail' }, status: 'ENABLED' }] : [] }; },
+      create: async (slug, o) => { log.push(['acCreate', slug, o.type]); return { id: `ac_new_${slug}` }; },
+    };
+    connectedAccounts = {
+      list: async () => ({ items: [{ toolkit: { slug: 'gmail' }, status: 'ACTIVE' }] }),
+      link: async (uid, ac, o) => { log.push(['link', uid, ac, o?.callbackUrl]); return { id: 'cr_1', redirectUrl: `https://connect.example/${ac}` }; },
+    };
   }
   class OpenAIProvider {
     async handleToolCalls(uid, c) {
@@ -35,10 +41,15 @@ test('read-only by default; writes opt-in', async () => {
   assert.equal(rw.length, 3);
 });
 
-test('status and connect', async () => {
-  const c = fromEnv(env, fakeSdk([]));
+test('status and connect via link(), reusing or creating a managed auth config', async () => {
+  const log = [];
+  const c = fromEnv(env, fakeSdk(log));
   assert.deepEqual(await c.status(), [{ toolkit: 'gmail', connected: true }, { toolkit: 'googlecalendar', connected: false }]);
-  assert.equal(await c.connect('googlecalendar'), 'https://connect.example/googlecalendar');
+  assert.equal(await c.connect('gmail', 'https://app.example/connected'), 'https://connect.example/ac_gmail');
+  assert.ok(!log.some((l) => l[0] === 'acCreate' && l[1] === 'gmail'), 'existing gmail config is reused');
+  assert.deepEqual(log.find((l) => l[0] === 'link'), ['link', 'intermountain-office', 'ac_gmail', 'https://app.example/connected']);
+  assert.equal(await c.connect('googlecalendar'), 'https://connect.example/ac_new_googlecalendar');
+  assert.deepEqual(log.find((l) => l[0] === 'acCreate'), ['acCreate', 'googlecalendar', 'use_composio_managed_auth']);
   await assert.rejects(c.connect('slack'), /not in COMPOSIO_TOOLKITS/);
 });
 
