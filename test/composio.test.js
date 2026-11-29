@@ -45,7 +45,7 @@ test('status and connect', async () => {
 test('grok tool loop runs tools then answers; blocks disabled tools', async () => {
   const log = [];
   const connectors = fromEnv(env, fakeSdk(log));
-  const { grok } = require('../server');
+  const { grok } = require('../ai').createAI({ getKey: () => 'k', model: 'm' });
   let n = 0;
   const xai = async (msgs, tools) => {
     assert.ok(tools.length > 0);
@@ -54,9 +54,9 @@ test('grok tool loop runs tools then answers; blocks disabled tools', async () =
     assert.equal(msgs.at(-1).role, 'tool');
     return { choices: [{ message: { role: 'assistant', content: 'You have 3 new emails.' } }] };
   };
-  assert.equal(await grok([{ role: 'user', content: 'inbox?' }], {}, { xai, connectors }), 'You have 3 new emails.');
+  assert.equal(await grok([{ role: 'user', content: 'inbox?' }], {}, connectors, xai), 'You have 3 new emails.');
   assert.deepEqual(log.find((l) => l[0] === 'exec')[2], ['GMAIL_FETCH_EMAILS']);
 
   const sneaky = async () => ({ choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'b', type: 'function', function: { name: 'GMAIL_SEND_EMAIL', arguments: '{}' } }] } }] });
-  await assert.rejects(grok([{ role: 'user', content: 'x' }], {}, { xai: sneaky, connectors }), /not enabled/);
+  await assert.rejects(grok([{ role: 'user', content: 'x' }], {}, connectors, sneaky), /not enabled/);
 });

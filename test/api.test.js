@@ -21,15 +21,88 @@ async function start(env) {
   const call = (p, { method = 'GET', body, pw } = {}) => fetch(base + p, { method,
     headers: { 'Content-Type': 'application/json', ...(pw !== undefined ? { 'x-app-password': pw } : {}) },
     body: body ? JSON.stringify(body) : undefined });
-  return { call, base, stop: () => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { call, base, dataFile: clean.DATA_FILE, stop: () => { child.kill(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
-test('locked when no APP_PASSWORD is set', async () => {
-  const s = await start({});
+test('locked until setup; setup needs the one-time code; then closes', async () => {
+  const s = await start({ SETUP_CODE: 'ABCD-1234', SECRETS_KEY: 'k' });
   try {
+    assert.deepEqual(await (await s.call('/api/status')).json(), { setupNeeded: true, setupAvailable: true, minPassword: 10 });
     assert.equal((await s.call('/api/jobs')).status, 503);
     assert.equal((await s.call('/healthz')).status, 200);
     assert.equal((await s.call('/')).status, 200);
+    assert.equal((await s.call('/api/setup', { method: 'POST', body: { code: 'WRONG', password: 'longenough1' } })).status, 401);
+    assert.equal((await s.call('/api/setup', { method: 'POST', body: { code: 'abcd-1234', password: 'short' } })).status, 400);
+    assert.equal((await s.call('/api/setup', { method: 'POST', body: { code: 'abcd-1234', password: 'longenough1' } })).status, 200);
+    assert.equal((await (await s.call('/api/status')).json()).setupNeeded, false);
+    assert.equal((await s.call('/api/setup', { method: 'POST', body: { code: 'abcd-1234', password: 'hijacker-pw' } })).status, 409);
+    assert.equal((await s.call('/api/jobs', { pw: 'hijacker-pw' })).status, 401);
+    assert.equal((await s.call('/api/jobs', { pw: 'longenough1' })).status, 200);
+    // change password
+    assert.equal((await s.call('/api/password', { method: 'PUT', pw: 'longenough1', body: { current: 'nope', next: 'brand-new-pw' } })).status, 401);
+    assert.equal((await s.call('/api/password', { method: 'PUT', pw: 'longenough1', body: { current: 'longenough1', next: 'brand-new-pw' } })).status, 200);
+    assert.equal((await s.call('/api/jobs', { pw: 'longenough1' })).status, 401);
+    assert.equal((await s.call('/api/jobs', { pw: 'brand-new-pw' })).status, 200);
+  } finally { s.stop(); }
+});
+
+test('no setup code and no password: stays locked', async () => {
+  const s = await start({});
+  try {
+    assert.deepEqual(await (await s.call('/api/status')).json(), { setupNeeded: true, setupAvailable: false, minPassword: 10 });
+    assert.equal((await s.call('/api/setup', { method: 'POST', body: { code: '', password: 'longenough1' } })).status, 503);
+    assert.equal((await s.call('/api/jobs')).status, 503);
+  } finally { s.stop(); }
+});
+
+test('pasted keys: verified with xAI, encrypted at rest, never returned, used for chat', async () => {
+  const http = require('node:http');
+  const seen = [];
+  const fakeXai = http.createServer((req, res) => {
+    seen.push(`${req.method} ${req.url} ${req.headers.authorization}`);
+    if (req.headers.authorization === 'Bearer xai-bad') { res.writeHead(401); return res.end('{}'); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(req.url.endsWith('/models') ? { data: [] } : { choices: [{ message: { role: 'assistant', content: 'pong from fake grok' } }] }));
+  });
+  await new Promise((r) => fakeXai.listen(0, r));
+  const s = await start({ APP_PASSWORD: 'pw', SECRETS_KEY: 'test-secret', XAI_BASE_URL: `http://127.0.0.1:${fakeXai.address().port}` });
+  const pw = 'pw';
+  try {
+    assert.match((await (await s.call('/api/chat', { method: 'POST', pw, body: { messages: [{ role: 'user', content: 'hi' }] } })).json()).reply, /Demo mode/);
+    const bad = await s.call('/api/keys', { method: 'PUT', pw, body: { name: 'XAI_API_KEY', value: 'xai-bad' } });
+    assert.equal(bad.status, 400); assert.match((await bad.json()).error, /rejected/);
+    const good = await (await s.call('/api/keys', { method: 'PUT', pw, body: { name: 'XAI_API_KEY', value: '  xai-good-123  ' } })).json();
+    assert.equal(good.verified, true);
+    const keys = await (await s.call('/api/keys', { pw })).text();
+    assert.ok(!keys.includes('xai-good-123'), 'key value must never be returned');
+    assert.equal(JSON.parse(keys).keys.find((k) => k.name === 'XAI_API_KEY').source, 'app');
+    const onDisk = fs.readFileSync(s.dataFile, 'utf8');
+    assert.ok(!onDisk.includes('xai-good-123'), 'key must be encrypted at rest');
+    assert.match(onDisk, /"XAI_API_KEY": "v1\./);
+    const chat = await (await s.call('/api/chat', { method: 'POST', pw, body: { messages: [{ role: 'user', content: 'hi' }] } })).json();
+    assert.equal(chat.reply, 'pong from fake grok');
+    assert.ok(seen.some((l) => l === 'POST /chat/completions Bearer xai-good-123'), 'trimmed key is sent to xAI');
+    assert.equal((await (await s.call('/api/info', { pw })).json()).ai, true);
+    assert.equal((await s.call('/api/keys', { method: 'PUT', pw, body: { name: 'NOT_A_KEY', value: 'x' } })).status, 400);
+    assert.equal((await s.call('/api/keys', { method: 'PUT', pw, body: { name: 'COMPOSIO_API_KEY', value: 'has space' } })).status, 400);
+    assert.equal((await s.call('/api/keys', { method: 'PUT', pw, body: { name: 'XAI_API_KEY', value: '' } })).status, 200);
+    assert.equal((await (await s.call('/api/info', { pw })).json()).ai, false);
+  } finally { s.stop(); fakeXai.close(); }
+});
+
+test('server env key wins and cannot be overwritten from the app', async () => {
+  const s = await start({ APP_PASSWORD: 'pw', SECRETS_KEY: 'k', XAI_API_KEY: 'from-render' });
+  try {
+    assert.equal((await s.call('/api/keys', { method: 'PUT', pw: 'pw', body: { name: 'XAI_API_KEY', value: 'other' } })).status, 409);
+    assert.equal((await (await s.call('/api/keys', { pw: 'pw' })).json()).keys[0].source, 'server');
+  } finally { s.stop(); }
+});
+
+test('without SECRETS_KEY, keys cannot be stored', async () => {
+  const s = await start({ APP_PASSWORD: 'pw' });
+  try {
+    assert.equal((await (await s.call('/api/keys', { pw: 'pw' })).json()).canStore, false);
+    assert.equal((await s.call('/api/keys', { method: 'PUT', pw: 'pw', body: { name: 'COMPOSIO_API_KEY', value: 'abc' } })).status, 503);
   } finally { s.stop(); }
 });
 

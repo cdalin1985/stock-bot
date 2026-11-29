@@ -46,10 +46,14 @@ The app runs on Render as a web service, with data in Neon Postgres (`DATABASE_U
 
 | Variable | Required | What it is |
 |---|---|---|
-| `APP_PASSWORD` | yes | Staff sign-in password. Until it's set, the API refuses every request. |
+| `SETUP_CODE` | for first run | One-time code that lets the owner create the staff password in the app. It stops working once a password exists. |
+| `SECRETS_KEY` | yes, hosted | Encrypts API keys pasted in the app. Never change it, or pasted keys stop decrypting and must be pasted again. |
+| `APP_PASSWORD` | optional | Server-side staff password, accepted alongside the one set in the app. Without either, the API refuses every request. |
 | `DATABASE_URL` | yes, hosted | Postgres connection string. Without it, data goes to a local file, which Render wipes on each deploy. |
-| `XAI_API_KEY` | for AI | xAI key |
-| `COMPOSIO_API_KEY` | for connected apps | Composio key |
-| `ST_*` | for ServiceTitan | See the ServiceTitan section |
+| `XAI_API_KEY` | for AI | xAI key. Easier: paste it in the app under Settings → Keys. |
+| `COMPOSIO_API_KEY` | for connected apps | Composio key, or paste it in Settings → Keys |
+| `ST_*` | for ServiceTitan | See the ServiceTitan section, or paste them in Settings → Keys |
+
+**Keys pasted in the app** are checked with xAI before saving (xAI key only), encrypted with AES-256-GCM, and never sent back to the browser. A key set as a Render environment variable always wins and can't be changed from the app.
 
 Wrong passwords are limited to 10 tries per 15 minutes per device.

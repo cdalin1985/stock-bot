@@ -49,7 +49,11 @@ nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts>*{flex:1 1 auto;min-height:40px;padding:8px 10px;font-size:14px}
 .st-on{outline:2px solid var(--acc)}
 #login{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
-#login.on{display:flex}#login .card{width:100%;max-width:380px}
+#login.on,#setup.on{display:flex}#login .card,#setup .card{width:100%;max-width:380px}
+#setup{position:fixed;inset:0;z-index:21;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+.secret{-webkit-text-security:disc;text-security:disc;font-family:ui-monospace,monospace}
+.keyrow{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.keyrow:first-of-type{border-top:0}
+.ok{color:#1e8449}
 .err{color:#c0392b;font-size:14px;min-height:20px}
 </style></head><body>
 <header><b>Intermountain Ops AI</b><span id="mode"></span></header>
@@ -60,6 +64,19 @@ nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
   <input id="pw" type="password" autocomplete="current-password" required>
   <div class="err" id="loginErr"></div>
   <button type="submit" style="width:100%">Sign in</button>
+</form></div>
+
+<div id="setup"><form class="card" id="setupForm">
+  <h2>First-time setup</h2>
+  <div class="mut">Create the staff password. You need the one-time setup code you were given. It stops working once a password exists.</div>
+  <label for="scode">Setup code</label>
+  <input id="scode" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+  <label for="snew">New password (10+ characters)</label>
+  <input id="snew" type="password" autocomplete="new-password" minlength="10" required>
+  <label for="snew2">Type it again</label>
+  <input id="snew2" type="password" autocomplete="new-password" minlength="10" required>
+  <div class="err" id="setupErr"></div>
+  <button type="submit" style="width:100%">Create password</button>
 </form></div>
 
 <main>
@@ -88,6 +105,9 @@ nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
 </section>
 
 <section id="set">
+  <div class="card"><h2>Keys</h2>
+    <div class="mut">Paste a key and tap Save. Keys are encrypted on the server and never shown again, not even here.</div>
+    <div id="klist">Loading…</div></div>
   <div class="card"><h2>Connected apps</h2><div id="clist" class="mut">Loading…</div></div>
   <form class="card" id="setForm"><h2>Business details</h2>
     <div class="mut">Leave blank and the bot says "the office will confirm" instead of guessing.</div>
@@ -96,6 +116,10 @@ nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
     <label>After-hours policy<input id="s_afterHoursPolicy"></label>
     <label>Maintenance plan<textarea id="s_maintenancePlan" rows="3"></textarea></label>
     <button type="submit" style="width:100%">Save</button><div class="mut" id="sOk"></div></form>
+  <form class="card" id="pwForm"><h2>Change password</h2>
+    <label>Current password<input id="pcur" type="password" autocomplete="current-password" required></label>
+    <label>New password (10+ characters)<input id="pnew" type="password" autocomplete="new-password" minlength="10" required></label>
+    <button type="submit" style="width:100%">Change password</button><div class="mut" id="pOk"></div></form>
   <div class="card"><h2>System</h2><div class="pre mut" id="sys"></div>
     <button class="ghost" id="logout" style="width:100%;margin-top:10px">Sign out</button></div>
 </section>
@@ -137,13 +161,26 @@ $('#loginForm').onsubmit = async (e) => {
 };
 $('#logout').onclick = () => { store.set('pw', ''); msgs = []; drawChat(); showLogin(); };
 
+/* first-time setup */
+$('#setupForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if ($('#snew').value !== $('#snew2').value) { $('#setupErr').textContent = "The two passwords don't match"; return; }
+  try {
+    const r = await fetch('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('#scode').value, password: $('#snew').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    store.set('pw', $('#snew').value); ['#scode', '#snew', '#snew2'].forEach((s) => ($(s).value = ''));
+    $('#setup').classList.remove('on'); boot(); tab('set');
+  } catch (err) { $('#setupErr').textContent = err.message; }
+};
+
 /* tabs */
 function tab(t) {
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === t));
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
   $('#composer').classList.toggle('on', t === 'chat');
   if (t === 'jobs') loadJobs();
-  if (t === 'set') { loadConns(); loadSettings(); }
+  if (t === 'set') { loadKeys(); loadConns(); loadSettings(); }
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => tab(b.dataset.t)));
@@ -169,7 +206,7 @@ function drawChat() {
       onclick: async (e) => { try { await navigator.clipboard.writeText(m.content); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Press and hold the text to copy'; } } }));
     log.append(d);
   }
-  window.scrollTo(0, document.body.scrollHeight);
+  if ($('#chat').classList.contains('on')) window.scrollTo(0, document.body.scrollHeight);
 }
 function grow() { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, innerHeight * 0.3) + 'px'; }
 $('#q').oninput = grow;
@@ -233,11 +270,49 @@ $('#setForm').onsubmit = async (e) => {
   e.preventDefault(); const b = {}; KEYS.forEach((k) => (b[k] = $('#s_' + k).value));
   try { await api('/api/settings', { method: 'PUT', body: JSON.stringify(b) }); $('#sOk').textContent = 'Saved ✓'; } catch (err) { $('#sOk').textContent = err.message; }
 };
+async function loadKeys() {
+  const box = $('#klist');
+  try {
+    const k = await api('/api/keys');
+    if (!k.canStore) { box.textContent = 'Key storage is off on the server (no SECRETS_KEY).'; return; }
+    box.replaceChildren();
+    for (const key of k.keys) {
+      const status = el('div', { className: 'mut' + (key.set ? ' ok' : ''), textContent: key.source === 'server' ? '✓ Set on the server' : key.set ? '✓ Saved' : 'Not set' });
+      const row = el('div', { className: 'keyrow' }, el('b', { textContent: key.label }), status);
+      if (key.source !== 'server') {
+        const input = el('input', { className: 'secret', type: 'text', placeholder: key.set ? 'Paste a new key to replace' : 'Paste key here', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+        input.setAttribute('autocorrect', 'off'); input.setAttribute('data-1p-ignore', ''); input.setAttribute('data-lpignore', 'true');
+        const save = el('button', { type: 'button', textContent: 'Save', style: 'flex:0 0 auto' });
+        save.onclick = async () => {
+          if (!input.value.trim()) return;
+          save.disabled = true; status.className = 'mut'; status.textContent = key.name === 'XAI_API_KEY' ? 'Checking with xAI…' : 'Saving…';
+          try {
+            const r = await api('/api/keys', { method: 'PUT', body: JSON.stringify({ name: key.name, value: input.value }) });
+            input.value = '';
+            status.className = 'mut ok'; status.textContent = r.verified ? '✓ Saved, and xAI confirmed it works' : '✓ Saved' + (r.note ? ` (${r.note})` : '');
+            boot();
+          } catch (err) { status.className = 'err'; status.textContent = err.message; }
+          save.disabled = false;
+        };
+        row.append(el('div', { className: 'row', style: 'align-items:center' }, input, save));
+        if (key.set) row.append(el('button', { className: 'ghost', type: 'button', textContent: 'Remove', style: 'margin-top:4px',
+          onclick: async () => { if (!confirm(`Remove the ${key.label}?`)) return; try { await api('/api/keys', { method: 'PUT', body: JSON.stringify({ name: key.name, value: '' }) }); loadKeys(); boot(); } catch (err) { alert(err.message); } } }));
+      }
+      box.append(row);
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+$('#pwForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/api/password', { method: 'PUT', body: JSON.stringify({ current: $('#pcur').value, next: $('#pnew').value }) });
+    store.set('pw', $('#pnew').value); $('#pcur').value = $('#pnew').value = ''; $('#pOk').textContent = 'Password changed ✓. Tell your staff the new one.'; }
+  catch (err) { $('#pOk').textContent = err.message; }
+};
 async function loadConns() {
   const box = $('#clist');
   try {
     const c = await api('/api/connectors');
-    if (!c.enabled) { box.textContent = 'Off. Add COMPOSIO_API_KEY in the hosting dashboard to turn on Gmail, Calendar, Sheets and more.'; return; }
+    if (!c.enabled) { box.textContent = 'Off. Paste your Composio key in Keys above to turn on Gmail, Calendar, Sheets and more.'; return; }
     box.replaceChildren(el('div', { textContent: c.allowWrites ? 'Can read and act (asks before sending)' : 'Read-only: the bot drafts, staff send' }));
     for (const t of c.toolkits) {
       const row = el('div', { className: 'row', style: 'align-items:center;margin-top:8px' }, el('div', { textContent: `${t.toolkit} ${t.connected ? '✓ connected' : ''}` }));
@@ -253,12 +328,18 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && $(
 async function boot() {
   drawChat();
   try {
+    const s = await (await fetch('/api/status')).json();
+    if (s.setupNeeded) {
+      if (!s.setupAvailable) { showLogin('Setup not finished: the server has no setup code or password. Ask whoever hosts it.'); return; }
+      $('#setup').classList.add('on'); return;
+    }
+  } catch {}
+  try {
     const i = await api('/api/info');
     $('#mode').textContent = [i.ai ? 'Grok on' : 'Grok off', i.connectors ? 'Apps on' : null, i.servicetitan ? 'ServiceTitan on' : null].filter(Boolean).join(' · ');
-    $('#sys').textContent = `AI: ${i.ai ? 'Grok (' + i.model + ')' : 'off — add XAI_API_KEY'}\nStorage: ${i.storage}\nServiceTitan: ${i.servicetitan || 'off'}\nConnected apps: ${i.connectors ? 'on' : 'off'}`;
+    $('#sys').textContent = `AI: ${i.ai ? 'Grok (' + i.model + ')' : 'off — paste your xAI key in Keys'}\nStorage: ${i.storage}\nServiceTitan: ${i.servicetitan || 'off'}\nConnected apps: ${i.connectors ? 'on' : 'off'}`;
   } catch (e) {
-    if (/APP_PASSWORD/.test(e.message)) showLogin('Setup not finished: add APP_PASSWORD in the Render dashboard, then reload.');
-    else if (e.message !== 'Please sign in') $('#mode').textContent = e.message;
+    if (e.message !== 'Please sign in') $('#mode').textContent = e.message;
   }
 }
 boot();
