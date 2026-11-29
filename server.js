@@ -18,7 +18,7 @@ const store = require('./store').fromEnv();
 
 const PORT = process.env.PORT || 3000;
 const XAI_KEY = process.env.XAI_API_KEY || '';
-const MODEL = process.env.XAI_MODEL || 'grok-4'; // confirm current model id at docs.x.ai
+const MODEL = process.env.XAI_MODEL || 'grok-4.7'; // per docs.x.ai/docs/models (checked 2026-11-29)
 const ACCESS = process.env.APP_PASSWORD || '';
 const OPEN_LOCAL = process.env.ALLOW_NO_PASSWORD === '1'; // local development only
 const PUBLIC = path.join(__dirname, 'public');

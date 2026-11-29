@@ -12,7 +12,7 @@ A Grok-powered (xAI API) operations assistant built for **Intermountain Heating 
 ```
 cd stock-bot && XAI_API_KEY=your_key APP_PASSWORD=choose_one npm start
 ```
-Then open http://localhost:3000. For local use without a password, add `ALLOW_NO_PASSWORD=1`. The hosted app always needs `APP_PASSWORD`. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4`; confirm the current model id at https://docs.x.ai.
+Then open http://localhost:3000. For local use without a password, add `ALLOW_NO_PASSWORD=1`. The hosted app always needs `APP_PASSWORD`. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4.7`, the current flagship listed at https://docs.x.ai/docs/models as of 2026-11-29.
 
 Install dependencies once with `npm install`.
 
