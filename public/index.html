@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intermountain Ops AI</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#5d6d7e;--acc:#c0392b;--line:#dde3e8}
+@media (prefers-color-scheme:dark){:root{--bg:#11161b;--card:#1b232b;--ink:#e8edf1;--mut:#9aa8b5;--line:#2c3741}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:14px 16px;background:var(--acc);color:#fff}header b{font-size:18px}
+nav{display:flex;gap:6px;padding:8px 16px;flex-wrap:wrap}nav button{flex:1;min-width:90px}
+main{padding:0 16px 24px;max-width:1000px;margin:auto}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+input,textarea,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;margin:4px 0}
+#log{height:52vh;overflow:auto}.m{margin:8px 0;white-space:pre-wrap}.u{text-align:right;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.tag{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:#888;color:#fff}
+.EMERGENCY{background:#8e0000}.URGENT{background:#d35400}.HIGH{background:#b7950b}.SALES{background:#1f618d}.ROUTINE{background:#566573}
+.chips button{margin:3px;font-size:13px}
+</style></head><body>
+<header><b>Intermountain Ops AI</b> <span id="mode" style="opacity:.85;font-size:13px"></span></header>
+<nav><button data-t="chat">Assistant</button><button data-t="jobs">Calls &amp; Jobs</button><button data-t="brief">Daily Brief</button><button data-t="set">Settings</button></nav>
+<main>
+<section id="chat" class="on"><div class="card chips" id="chips"></div>
+<div class="card" id="log"></div>
+<div class="row"><textarea id="q" rows="2" placeholder="Ask anything, or paste a customer email/text…"></textarea></div>
+<div class="row"><button id="ask">Send</button><button class="ghost" id="clear">New chat</button></div></section>
+
+<section id="jobs"><div class="card"><b>Log a call</b> — priority is set automatically by safety rules (no AI needed)
+<div class="row"><input id="jc" placeholder="Customer"><input id="jp" placeholder="Phone"><input id="jt" placeholder="Town"></div>
+<textarea id="jn" rows="2" placeholder="What's going on? e.g. no heat, 2 yr old Trane, elderly owner"></textarea>
+<button id="add">Add to board</button></div><div id="board"></div></section>
+
+<section id="brief"><div class="card"><button id="gen">Generate today's briefing</button><div class="m" id="bout"></div></div></section>
+
+<section id="set"><div class="card"><b>Owner settings</b> — leave blank and the bot will say "the office will confirm" instead of guessing.
+<label>Office hours<input id="s_hours"></label><label>Diagnostic / trip fee<input id="s_diagnosticFee"></label>
+<label>After-hours policy<input id="s_afterHoursPolicy"></label><label>Maintenance plan details<textarea id="s_maintenancePlan" rows="3"></textarea></label>
+<label>Staff password (only if server has APP_PASSWORD)<input id="pw" type="password"></label>
+<button id="saveS">Save</button> <span id="sOk"></span></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);let msgs=[];
+const pw=()=>{try{return localStorage.getItem('pw')||''}catch{return''}};
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{'Content-Type':'application/json','x-app-password':pw()}});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='jobs')loadJobs()});
+const CHIPS={'Reply to a review':'Draft a warm, professional reply to this Google review:\n','Quote follow-up text':'Write a short friendly text following up on a quote we sent for: ','Explain geothermal':'Explain to a Helena homeowner, in plain words, how a geothermal heat pump works in a Montana winter and what to ask us about.','Phone script: no heat':'Give the office a step-by-step phone script for a no-heat call when it is below zero.','Maintenance reminder email':'Write a fall furnace tune-up reminder email to past customers.','Job posting':'Write a job posting for an HVAC Service Technician (EPA 608 required) in Helena.','Tech notes → invoice summary':'Turn these technician notes into a clean customer-facing work summary:\n'};
+for(const[k,v]of Object.entries(CHIPS)){const b=document.createElement('button');b.className='ghost';b.textContent=k;b.onclick=()=>{$('#q').value=v;$('#q').focus()};$('#chips').append(b)}
+function draw(){$('#log').innerHTML='';msgs.forEach(m=>{const d=document.createElement('div');d.className='m '+(m.role==='user'?'u':'');d.textContent=m.content;$('#log').append(d)});$('#log').scrollTop=1e9}
+$('#ask').onclick=async()=>{const t=$('#q').value.trim();if(!t)return;msgs.push({role:'user',content:t});$('#q').value='';draw();
+try{const{reply}=await api('/api/chat',{method:'POST',body:JSON.stringify({messages:msgs})});msgs.push({role:'assistant',content:reply})}catch(e){msgs.push({role:'assistant',content:'Error: '+e.message})}draw()};
+$('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#ask').click()}};$('#clear').onclick=()=>{msgs=[];draw()};
+async function loadJobs(){const jobs=await api('/api/jobs');$('#board').innerHTML='';jobs.forEach(j=>{const c=document.createElement('div');c.className='card';
+c.innerHTML=`<span class="tag ${j.level}"></span> <b></b> <span style="color:var(--mut)"></span><div class="m"></div><div style="color:var(--mut);font-size:13px"></div>`;
+c.querySelector('.tag').textContent=j.level;c.querySelector('b').textContent=j.customer||'Unknown';c.querySelector('span[style]').textContent=`${j.town} ${j.phone} · ${j.status}`+(j.inServiceArea===false?' · OUTSIDE LISTED AREA':'');
+c.querySelector('.m').textContent=j.note;c.querySelector('div[style]').textContent=j.action;
+for(const s of['open','scheduled','done']){const b=document.createElement('button');b.className='ghost';b.textContent=s;b.onclick=async()=>{await api('/api/jobs/'+j.id,{method:'PATCH',body:JSON.stringify({status:s})});loadJobs()};c.append(b)}
+$('#board').append(c)})}
+$('#add').onclick=async()=>{try{await api('/api/jobs',{method:'POST',body:JSON.stringify({customer:$('#jc').value,phone:$('#jp').value,town:$('#jt').value,note:$('#jn').value})});['#jc','#jp','#jt','#jn'].forEach(s=>$(s).value='');loadJobs()}catch(e){alert(e.message)}};
+$('#gen').onclick=async()=>{$('#bout').textContent='Working…';try{const r=await api('/api/briefing',{method:'POST'});$('#bout').textContent=r.reply+'\n\n— Raw board —\n'+r.facts}catch(e){$('#bout').textContent='Error: '+e.message}};
+const keys=['hours','diagnosticFee','afterHoursPolicy','maintenancePlan'];
+$('#saveS').onclick=async()=>{try{localStorage.setItem('pw',$('#pw').value)}catch{};const b={};keys.forEach(k=>b[k]=$('#s_'+k).value);try{await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});$('#sOk').textContent='Saved'}catch(e){$('#sOk').textContent=e.message}};
+api('/api/info').then(i=>$('#mode').textContent=i.ai?'· Grok connected':'· Demo mode (no API key)').catch(()=>{});
+api('/api/settings').then(s=>keys.forEach(k=>$('#s_'+k).value=s[k]||'')).catch(()=>{});
+</script></body></html>
