@@ -36,6 +36,7 @@ input,textarea,select{width:100%;padding:9px;border:1px solid var(--line);border
 <section id="set"><div class="card"><b>Owner settings</b> — leave blank and the bot will say "the office will confirm" instead of guessing.
 <label>Office hours<input id="s_hours"></label><label>Diagnostic / trip fee<input id="s_diagnosticFee"></label>
 <label>After-hours policy<input id="s_afterHoursPolicy"></label><label>Maintenance plan details<textarea id="s_maintenancePlan" rows="3"></textarea></label>
+<div id="conns"><b>Connectors (Composio)</b><div id="clist" class="m">Loading…</div></div>
 <label>Staff password (only if server has APP_PASSWORD)<input id="pw" type="password"></label>
 <button id="saveS">Save</button> <span id="sOk"></span></div></section>
 </main>
@@ -61,6 +62,10 @@ $('#gen').onclick=async()=>{$('#bout').textContent='Working…';try{const r=awai
 const keys=['hours','diagnosticFee','afterHoursPolicy','maintenancePlan'];
 $('#saveS').onclick=async()=>{try{localStorage.setItem('pw',$('#pw').value)}catch{};const b={};keys.forEach(k=>b[k]=$('#s_'+k).value);try{await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});$('#sOk').textContent='Saved'}catch(e){$('#sOk').textContent=e.message}};
 $('#stgo').onclick=async()=>{$('#stout').textContent='Searching…';try{const r=await api('/api/st/customers?q='+encodeURIComponent($('#stq').value));$('#stout').textContent=r.length?r.map(c=>`#${c.id} ${c.name||''} ${c.address?.city||''}`).join('\n'):'No matches'}catch(e){$('#stout').textContent=e.message}};
+async function loadConns(){try{const c=await api('/api/connectors');if(!c.enabled){$('#clist').textContent='Off — set COMPOSIO_API_KEY on the server.';return}
+$('#clist').textContent=(c.allowWrites?'Read + write enabled':'Read-only (drafts only)')+'\n';c.toolkits.forEach(t=>{const d=document.createElement('div');d.textContent=t.toolkit+': '+(t.connected?'connected ✓':'not connected ');
+if(!t.connected){const b=document.createElement('button');b.className='ghost';b.textContent='Connect';b.onclick=async()=>{try{const r=await api('/api/connectors/'+t.toolkit+'/connect',{method:'POST'});window.open(r.url,'_blank','noopener')}catch(e){alert(e.message)}};d.append(b)}$('#clist').append(d)})}catch(e){$('#clist').textContent=e.message}}
+loadConns();
 api('/api/info').then(i=>$('#mode').textContent=(i.ai?'· Grok connected':'· Demo mode (no API key)')+(i.servicetitan?' · ServiceTitan ('+i.servicetitan+')':' · ServiceTitan off')).catch(()=>{});
 api('/api/settings').then(s=>keys.forEach(k=>$('#s_'+k).value=s[k]||'')).catch(()=>{});
 </script></body></html>

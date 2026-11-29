@@ -14,6 +14,8 @@ cd stock-bot && XAI_API_KEY=your_key APP_PASSWORD=choose_one npm start
 ```
 Then open http://localhost:3000. Without `XAI_API_KEY` it runs in demo mode: triage and the job board work, and AI answers are stubbed. `XAI_MODEL` defaults to `grok-4`; confirm the current model id at https://docs.x.ai.
 
+Install dependencies once with `npm install`.
+
 ## Test
 ```
 npm test
@@ -27,3 +29,14 @@ The client ID and secret come from a tenant admin, under ServiceTitan Settings â
 cd stock-bot && ST_ENV=integration ST_CLIENT_ID=... ST_CLIENT_SECRET=... ST_APP_KEY=... ST_TENANT_ID=... XAI_API_KEY=... npm start
 ```
 The endpoint paths came from third-party sources, not ServiceTitan's official reference, so check them against the sandbox (`ST_ENV=integration`) before using `production`. Nothing is written back to ServiceTitan.
+
+## Connectors via Composio (Gmail, Calendar, Sheets, Drive, and 1,000+ more)
+Grok can call tools in connected apps. For example, "what's on Keven's calendar Thursday?" or "find the email from the Townsend school about their rooftop unit".
+
+1. Create a Composio API key at https://platform.composio.dev and set it on the server as `COMPOSIO_API_KEY`.
+2. Optional: choose apps with `COMPOSIO_TOOLKITS` (default `gmail,googlecalendar,googlesheets,googledrive`). Toolkit slugs are listed at https://docs.composio.dev/toolkits.
+3. Start the app, open **Settings â†’ Connectors**, and click **Connect** for each app. Sign in with the business account.
+
+The bot is **read-only by default**. Tools that send, create, update or delete are hidden from the model, and any call to a tool that isn't enabled is refused. Set `COMPOSIO_ALLOW_WRITES=1` to allow actions. The bot is told to show a draft and get confirmation in chat first.
+
+All connections belong to one shared Composio user, `COMPOSIO_USER_ID` (default `intermountain-office`).

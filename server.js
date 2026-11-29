@@ -1,5 +1,5 @@
 /**
- * Intermountain Ops AI — zero-dependency Node server.
+ * Intermountain Ops AI — Node server (only dependency: @composio/core, loaded when configured).
  * Serves the web app, a JSON job board, owner settings, and a Grok chat
  * proxy (xAI API is OpenAI-compatible). The API key stays server-side.
  */
@@ -10,6 +10,7 @@ const { systemPrompt, company } = require('./knowledge');
 const { triage } = require('./triage');
 const ST = require('./servicetitan');
 const st = ST.fromEnv();
+const connectors = require('./composio').fromEnv();
 
 const PORT = process.env.PORT || 3000;
 const XAI_KEY = process.env.XAI_API_KEY || '';
@@ -40,17 +41,37 @@ function readBody(req) {
   });
 }
 
-/** Call Grok. Returns the assistant text, or a clear message when no key is set. */
-async function grok(messages, settings) {
-  if (!XAI_KEY) return '[Demo mode] Set XAI_API_KEY on the server to enable Grok answers.';
+/** One xAI chat-completions request; returns the raw completion JSON. */
+async function xai(messages, tools) {
   const r = await fetch('https://api.x.ai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${XAI_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: systemPrompt(settings) }, ...messages] }),
+    body: JSON.stringify({ model: MODEL, messages, ...(tools?.length ? { tools } : {}) }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error?.message || j.error || `xAI HTTP ${r.status}`);
-  return j.choices[0].message.content;
+  return j;
+}
+
+/**
+ * Call Grok, letting it use Composio connector tools for up to 5 rounds.
+ * Returns the assistant text, or a clear message when no key is set.
+ */
+async function grok(messages, settings, deps = { xai, connectors }) {
+  if (!XAI_KEY && deps.xai === xai) return '[Demo mode] Set XAI_API_KEY on the server to enable Grok answers.';
+  const convo = [{ role: 'system', content: systemPrompt(settings) + (deps.connectors
+    ? `\nYou have connector tools (${deps.connectors.toolkits.join(', ')}). Use them to look things up. `
+      + (deps.connectors.allowWrites ? 'Before any send/create/delete action, show the draft and get explicit confirmation in chat.' : 'You can only read; for sending, produce a draft for staff to send.')
+    : '') }, ...messages];
+  let tools = [];
+  if (deps.connectors) { try { tools = await deps.connectors.tools(); } catch (e) { console.error('Composio tools:', e.message); } }
+  for (let round = 0; round < 5; round++) {
+    const completion = await deps.xai(convo, tools);
+    const msg = completion.choices[0].message;
+    if (!msg.tool_calls?.length || !deps.connectors) return msg.content;
+    convo.push(msg, ...(await deps.connectors.handle(completion)));
+  }
+  return 'Stopped after 5 tool rounds without a final answer. Try a narrower question.';
 }
 
 /** Plain-text daily briefing built from the job board, then polished by Grok. */
@@ -109,6 +130,14 @@ const server = http.createServer(async (req, res) => {
       const reply = await grok([{ role: 'user', content: `Write today's morning briefing for the owners and dispatch from these facts only. Prioritize safety and no-heat calls.\n${facts}` }], db.settings);
       return send(res, 200, { facts, reply });
     }
+    if (route === 'GET /api/connectors') {
+      if (!connectors) return send(res, 200, { enabled: false, toolkits: [] });
+      return send(res, 200, { enabled: true, allowWrites: connectors.allowWrites, toolkits: await connectors.status() });
+    }
+    if (req.method === 'POST' && /^\/api\/connectors\/[a-z0-9_]+\/connect$/.test(url.pathname)) {
+      if (!connectors) return send(res, 503, { error: 'Composio not configured' });
+      return send(res, 200, { url: await connectors.connect(url.pathname.split('/')[3]) });
+    }
     if (route === 'GET /api/st/customers') {
       if (!st) return send(res, 503, { error: 'ServiceTitan not configured' });
       const q = url.searchParams.get('q') || '';
@@ -126,4 +155,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) server.listen(PORT, () => console.log(`Intermountain Ops AI on :${PORT}`));
-module.exports = { server, briefingFacts };
+module.exports = { server, briefingFacts, grok };
