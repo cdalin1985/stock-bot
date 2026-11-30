@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ops AI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#b03a2e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Intermountain Ops AI</title>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#17202a;--mut:#5d6d7e;--acc:#b03a2e;--line:#dde3e8;--bubble:#e9edf1;
+  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--tab:58px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1418;--card:#1a2229;--ink:#e8edf1;--mut:#9aa8b5;--line:#2c3741;--bubble:#24303a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 -apple-system,system-ui,sans-serif;background:var(--bg);color:var(--ink);overscroll-behavior-y:none}
+header{position:sticky;top:0;z-index:5;padding:calc(10px + var(--top)) 16px 10px;background:var(--acc);color:#fff;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+header b{font-size:18px}#mode{font-size:12px;opacity:.85}
+main{padding:0 16px calc(var(--tab) + var(--bot) + 16px);max-width:760px;margin:auto}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:17px;margin:4px 0 8px}
+button,.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 14px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+button:disabled{opacity:.5}
+input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;margin:4px 0 8px}
+label{display:block;font-size:14px;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.mut{color:var(--mut);font-size:14px}.pre{white-space:pre-wrap;word-wrap:break-word}
+.full{width:100%}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:var(--bot)}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;min-height:var(--tab);flex-direction:column;font-size:12px;font-weight:600;gap:2px;padding:6px 0}
+nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
+#log{min-height:30vh}
+.msg{margin:10px 0;padding:10px 12px;border-radius:14px;max-width:88%;width:fit-content;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{margin-left:auto;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{background:var(--bubble);border-bottom-left-radius:4px}
+.msg .copy{display:block;margin-top:6px;font-size:13px;color:var(--mut);background:none;border:0;padding:0;min-height:auto;font-weight:500}
+#composer{position:fixed;left:0;right:0;bottom:calc(var(--tab) + var(--bot));z-index:4;background:var(--bg);padding:8px 16px;border-top:1px solid var(--line);display:none;gap:8px;align-items:flex-end}
+#composer.on{display:flex}#composer textarea{margin:0;max-height:30vh;resize:none}#composer button{flex:0 0 auto}
+#chat.on{padding-bottom:84px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;margin:0 -16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}.chips button{flex:0 0 auto;font-size:14px;min-height:38px;padding:8px 12px;white-space:nowrap}
+.tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;color:#fff;background:#566573}
+.EMERGENCY{background:#8e0000}.URGENT{background:#d35400}.HIGH{background:#9a7d0a}.SALES{background:#1f618d}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.acts>*{flex:1 1 auto;min-height:40px;padding:8px 10px;font-size:14px}
+.st-on{outline:2px solid var(--acc)}
+.overlay{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
+.overlay.on{display:flex}.overlay .card{width:100%;max-width:380px}
+.secret{-webkit-text-security:disc;text-security:disc;font-family:ui-monospace,monospace}
+.keyrow{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.keyrow:first-of-type{border-top:0}
+.ok{color:#1e8449}
+.err{color:#c0392b;font-size:14px;min-height:20px}
+.temp{font:600 20px ui-monospace,monospace;letter-spacing:1px;padding:10px;border:2px dashed var(--acc);border-radius:10px;text-align:center;margin:8px 0}
+body:not(.is-owner) .owner-only{display:none}
+</style></head><body>
+<header><b>Intermountain Ops AI</b><span id="mode"></span></header>
+
+<div id="login" class="overlay"><form class="card" id="loginForm">
+  <h2>Sign in</h2>
+  <div class="mut" id="upgradeNote" hidden>One-time upgrade to personal accounts: pick a username for yourself and use the password you already have. You'll become the owner, and the old shared password stops working.</div>
+  <label for="lu">Username</label>
+  <input id="lu" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+  <label for="lp">Password</label>
+  <input id="lp" type="password" autocomplete="current-password" required>
+  <div class="err" id="loginErr"></div>
+  <button type="submit" class="full">Sign in</button>
+</form></div>
+
+<div id="setup" class="overlay"><form class="card" id="setupForm">
+  <h2>First-time setup</h2>
+  <div class="mut">Create the owner account. You need the one-time setup code you were given. It stops working once an owner exists.</div>
+  <label for="scode">Setup code</label>
+  <input id="scode" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+  <label for="sname">Your name</label>
+  <input id="sname" autocomplete="name" required>
+  <label for="suser">Username</label>
+  <input id="suser" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+  <label for="snew">Password (10+ characters)</label>
+  <input id="snew" type="password" autocomplete="new-password" minlength="10" required>
+  <label for="snew2">Type it again</label>
+  <input id="snew2" type="password" autocomplete="new-password" minlength="10" required>
+  <div class="err" id="setupErr"></div>
+  <button type="submit" class="full">Create owner account</button>
+</form></div>
+
+<div id="force" class="overlay"><form class="card" id="forceForm">
+  <h2>Choose your password</h2>
+  <div class="mut">You signed in with a temporary password. Pick your own to continue.</div>
+  <label for="fcur">Temporary password</label>
+  <input id="fcur" type="password" autocomplete="current-password" required>
+  <label for="fnew">New password (10+ characters)</label>
+  <input id="fnew" type="password" autocomplete="new-password" minlength="10" required>
+  <label for="fnew2">Type it again</label>
+  <input id="fnew2" type="password" autocomplete="new-password" minlength="10" required>
+  <div class="err" id="forceErr"></div>
+  <button type="submit" class="full">Save password</button>
+</form></div>
+
+<main>
+<section id="chat" class="on">
+  <div class="chips" id="chips"></div>
+  <div id="log"></div>
+</section>
+
+<section id="jobs">
+  <form class="card" id="jobForm">
+    <h2>Log a call</h2>
+    <div class="mut">Priority is set by fixed safety rules, no AI involved.</div>
+    <label>Customer<input id="jc" autocomplete="off"></label>
+    <div class="row"><label>Phone<input id="jp" type="tel" inputmode="tel" autocomplete="off"></label><label>Town<input id="jt" autocomplete="off"></label></div>
+    <label>What's going on?<textarea id="jn" rows="3" required placeholder="e.g. no heat, older Trane furnace, elderly owner"></textarea></label>
+    <button type="submit" class="full">Add to board</button>
+  </form>
+  <div id="board"></div>
+</section>
+
+<section id="brief">
+  <div class="card"><h2>Morning briefing</h2><button id="gen" class="full">Generate today's briefing</button><div class="pre" id="bout" style="margin-top:10px"></div></div>
+  <form class="card" id="stForm"><h2>ServiceTitan customer lookup</h2>
+    <input id="stq" placeholder="Name or phone" enterkeyhint="search"><button type="submit" class="full">Search</button>
+    <div class="pre" id="stout" style="margin-top:10px"></div></form>
+</section>
+
+<section id="set">
+  <div class="card owner-only"><h2>Keys</h2>
+    <div class="mut">Paste a key and tap Save. Keys are encrypted on the server and never shown again, not even here.</div>
+    <div id="klist">Loading…</div></div>
+  <div class="card owner-only"><h2>Team</h2>
+    <div class="mut">Everyone gets their own sign-in. Owners can change keys, business details, connected apps and the team. Staff can use everything else.</div>
+    <div id="team"></div>
+    <form id="addForm" style="margin-top:12px"><b>Add a person</b>
+      <label>Name<input id="an" autocomplete="off" required></label>
+      <label>Username<input id="au" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <label>Role<select id="ar"><option value="staff">Staff</option><option value="owner">Owner</option></select></label>
+      <button type="submit" class="full">Add person</button>
+      <div class="err" id="addErr"></div></form>
+    <div id="tempBox"></div></div>
+  <div class="card"><h2>Connected apps</h2><div id="clist" class="mut">Loading…</div></div>
+  <form class="card owner-only" id="setForm"><h2>Business details</h2>
+    <div class="mut">Leave blank and the bot says "the office will confirm" instead of guessing.</div>
+    <label>Office hours<input id="s_hours"></label>
+    <label>Diagnostic / trip fee<input id="s_diagnosticFee"></label>
+    <label>After-hours policy<input id="s_afterHoursPolicy"></label>
+    <label>Maintenance plan<textarea id="s_maintenancePlan" rows="3"></textarea></label>
+    <button type="submit" class="full">Save</button><div class="mut" id="sOk"></div></form>
+  <form class="card" id="pwForm"><h2>Change my password</h2>
+    <label>Current password<input id="pcur" type="password" autocomplete="current-password" required></label>
+    <label>New password (10+ characters)<input id="pnew" type="password" autocomplete="new-password" minlength="10" required></label>
+    <button type="submit" class="full">Change password</button><div class="mut" id="pOk"></div></form>
+  <div class="card"><h2>System</h2><div class="pre mut" id="sys"></div>
+    <button class="ghost full" id="logout" style="margin-top:10px">Sign out</button></div>
+</section>
+</main>
+
+<div id="composer" class="on">
+  <textarea id="q" rows="1" placeholder="Message" enterkeyhint="send"></textarea>
+  <button id="ask" aria-label="Send">Send</button>
+</div>
+
+<nav>
+  <button data-t="chat" class="on"><span>💬</span>Assistant</button>
+  <button data-t="jobs"><span>📋</span>Calls</button>
+  <button data-t="brief"><span>☀️</span>Today</button>
+  <button data-t="set"><span>⚙️</span>Settings</button>
+</nav>
+
+<script>
+const $ = (s) => document.querySelector(s);
+try { localStorage.removeItem('pw'); } catch {} // old shared-password storage, no longer used
+let msgs = [];
+let me = null;
+
+/** JSON fetch with the session cookie. Opens the right screen on 401 / forced password change. */
+async function api(p, o = {}) {
+  const r = await fetch(p, { ...o, headers: { 'Content-Type': 'application/json' } });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 401 && !p.startsWith('/api/login') && !p.startsWith('/api/setup')) { showLogin(); throw new Error('Please sign in'); }
+  if (r.status === 403 && j.mustChangePassword) { show('force'); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+}
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function show(id) { ['login', 'setup', 'force'].forEach((x) => $('#' + x).classList.toggle('on', x === id)); }
+function showLogin(msg) { show('login'); $('#loginErr').textContent = msg || ''; }
+
+/* sign in / setup / forced password change */
+$('#loginForm').onsubmit = async (e) => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try {
+    const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#lu').value, password: $('#lp').value }) });
+    $('#lp').value = ''; show(null);
+    if (r.user.mustChangePassword) { show('force'); return; }
+    if (r.upgraded) { boot(); tab('set'); return; }
+    boot();
+  } catch (err) { $('#loginErr').textContent = err.message; }
+};
+$('#setupForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if ($('#snew').value !== $('#snew2').value) { $('#setupErr').textContent = "The two passwords don't match"; return; }
+  try {
+    await api('/api/setup', { method: 'POST', body: JSON.stringify({ code: $('#scode').value, name: $('#sname').value, username: $('#suser').value, password: $('#snew').value }) });
+    ['#scode', '#snew', '#snew2'].forEach((s) => ($(s).value = '')); show(null); await boot(); tab('set');
+  } catch (err) { $('#setupErr').textContent = err.message; }
+};
+$('#forceForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if ($('#fnew').value !== $('#fnew2').value) { $('#forceErr').textContent = "The two passwords don't match"; return; }
+  try {
+    await api('/api/password', { method: 'PUT', body: JSON.stringify({ current: $('#fcur').value, next: $('#fnew').value }) });
+    ['#fcur', '#fnew', '#fnew2'].forEach((s) => ($(s).value = '')); show(null); boot();
+  } catch (err) { $('#forceErr').textContent = err.message; }
+};
+$('#logout').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch {} me = null; msgs = []; drawChat(); showLogin(); };
+
+/* tabs */
+function tab(t) {
+  document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === t));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+  $('#composer').classList.toggle('on', t === 'chat');
+  if (t === 'jobs') loadJobs();
+  if (t === 'set') { loadConns(); loadSettings(); if (me?.role === 'owner') { loadKeys(); loadTeam(); } }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => tab(b.dataset.t)));
+
+/* chat */
+const CHIPS = {
+  'Reply to review': 'Draft a warm, professional reply to this Google review:\n',
+  'Quote follow-up': 'Write a short friendly text following up on a quote we sent for: ',
+  'No-heat script': 'Give the office a step-by-step phone script for a no-heat call when it is below zero.',
+  'Tune-up email': 'Write a fall furnace tune-up reminder email to past customers.',
+  'Explain geothermal': 'Explain to a Helena homeowner, in plain words, how a geothermal heat pump works in a Montana winter.',
+  'Tech notes → summary': 'Turn these technician notes into a clean customer-facing work summary:\n',
+  'Job posting': 'Write a job posting for an HVAC Service Technician (EPA 608 required) in Helena.',
+};
+for (const [k, v] of Object.entries(CHIPS)) $('#chips').append(el('button', { className: 'ghost', textContent: k, type: 'button',
+  onclick: () => { $('#q').value = v; grow(); $('#q').focus(); } }));
+function drawChat() {
+  const log = $('#log'); log.replaceChildren();
+  if (!msgs.length) log.append(el('div', { className: 'msg assistant', textContent: 'Hi! Ask me anything about the business, paste a customer email or text, or tap a shortcut above.' }));
+  for (const m of msgs) {
+    const d = el('div', { className: 'msg ' + m.role, textContent: m.content });
+    if (m.role === 'assistant' && !m.pending) d.append(el('button', { className: 'copy', textContent: 'Copy', type: 'button',
+      onclick: async (e) => { try { await navigator.clipboard.writeText(m.content); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Press and hold the text to copy'; } } }));
+    log.append(d);
+  }
+  if ($('#chat').classList.contains('on')) window.scrollTo(0, document.body.scrollHeight);
+}
+function grow() { const q = $('#q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, innerHeight * 0.3) + 'px'; }
+$('#q').oninput = grow;
+$('#ask').onclick = async () => {
+  const t = $('#q').value.trim(); if (!t) return;
+  msgs.push({ role: 'user', content: t }); $('#q').value = ''; grow();
+  const pending = { role: 'assistant', content: 'Thinking…', pending: true }; msgs.push(pending); drawChat();
+  $('#ask').disabled = true;
+  try { const { reply } = await api('/api/chat', { method: 'POST', body: JSON.stringify({ messages: msgs.filter((m) => !m.pending) }) });
+    Object.assign(pending, { content: reply, pending: false }); }
+  catch (e) { Object.assign(pending, { content: 'Error: ' + e.message, pending: false }); }
+  $('#ask').disabled = false; drawChat();
+};
+/* Enter sends with a hardware keyboard; on iPhone, return adds a line and the Send button sends */
+$('#q').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#ask').click(); } };
+
+/* calls */
+async function loadJobs() {
+  let jobs; try { jobs = await api('/api/jobs'); } catch (e) { $('#board').replaceChildren(el('div', { className: 'card err', textContent: e.message })); return; }
+  $('#board').replaceChildren(...(jobs.length ? [] : [el('div', { className: 'mut', textContent: 'No calls logged yet.' })]));
+  for (const j of jobs) {
+    const acts = el('div', { className: 'acts' });
+    const tel = (j.phone || '').replace(/[^\d+]/g, '');
+    if (tel) acts.append(el('a', { className: 'btn', href: 'tel:' + tel, textContent: 'Call' }), el('a', { className: 'btn ghost', href: 'sms:' + tel, textContent: 'Text' }));
+    for (const s of ['open', 'scheduled', 'done']) acts.append(el('button', { className: 'ghost' + (j.status === s ? ' st-on' : ''), type: 'button', textContent: s,
+      onclick: async () => { try { await api('/api/jobs/' + j.id, { method: 'PATCH', body: JSON.stringify({ status: s }) }); loadJobs(); } catch (e) { alert(e.message); } } }));
+    const when = new Date(j.created).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const meta = [j.town, j.phone, when, j.createdBy ? 'logged by ' + j.createdBy : ''].filter(Boolean).join(' · ') + (j.inServiceArea === false ? ' · OUTSIDE LISTED AREA' : '');
+    $('#board').append(el('div', { className: 'card' },
+      el('div', {}, el('span', { className: 'tag ' + j.level, textContent: j.level }), ' ', el('b', { textContent: j.customer || 'Unknown caller' })),
+      el('div', { className: 'mut', textContent: meta }),
+      el('div', { className: 'pre', textContent: j.note, style: 'margin-top:6px' }),
+      el('div', { className: 'mut', textContent: '→ ' + j.action, style: 'margin-top:6px' }), acts));
+  }
+}
+$('#jobForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/api/jobs', { method: 'POST', body: JSON.stringify({ customer: $('#jc').value, phone: $('#jp').value, town: $('#jt').value, note: $('#jn').value }) });
+    ['#jc', '#jp', '#jt', '#jn'].forEach((s) => ($(s).value = '')); document.activeElement.blur(); loadJobs(); }
+  catch (err) { alert(err.message); }
+};
+
+/* today */
+$('#gen').onclick = async () => {
+  $('#gen').disabled = true; $('#bout').textContent = 'Working…';
+  try { const r = await api('/api/briefing', { method: 'POST' }); $('#bout').textContent = r.reply + '\n\n— Raw board —\n' + r.facts; }
+  catch (e) { $('#bout').textContent = 'Error: ' + e.message; }
+  $('#gen').disabled = false;
+};
+$('#stForm').onsubmit = async (e) => {
+  e.preventDefault(); $('#stout').textContent = 'Searching…';
+  try { const r = await api('/api/st/customers?q=' + encodeURIComponent($('#stq').value));
+    $('#stout').textContent = r.length ? r.map((c) => `#${c.id} ${c.name || ''} ${c.address?.city || ''}`).join('\n') : 'No matches'; }
+  catch (err) { $('#stout').textContent = err.message; }
+};
+
+/* settings: business details */
+const KEYS = ['hours', 'diagnosticFee', 'afterHoursPolicy', 'maintenancePlan'];
+async function loadSettings() { try { const s = await api('/api/settings'); KEYS.forEach((k) => ($('#s_' + k).value = s[k] || '')); } catch {} }
+$('#setForm').onsubmit = async (e) => {
+  e.preventDefault(); const b = {}; KEYS.forEach((k) => (b[k] = $('#s_' + k).value));
+  try { await api('/api/settings', { method: 'PUT', body: JSON.stringify(b) }); $('#sOk').textContent = 'Saved ✓'; } catch (err) { $('#sOk').textContent = err.message; }
+};
+
+/* settings: keys (owner) */
+async function loadKeys() {
+  const box = $('#klist');
+  try {
+    const k = await api('/api/keys');
+    if (!k.canStore) { box.textContent = 'Key storage is off on the server (no SECRETS_KEY).'; return; }
+    box.replaceChildren();
+    for (const key of k.keys) {
+      const status = el('div', { className: 'mut' + (key.set ? ' ok' : ''), textContent: key.source === 'server' ? '✓ Set on the server' : key.set ? '✓ Saved' : 'Not set' });
+      const row = el('div', { className: 'keyrow' }, el('b', { textContent: key.label }), status);
+      if (key.source !== 'server') {
+        const input = el('input', { className: 'secret', type: 'text', placeholder: key.set ? 'Paste a new key to replace' : 'Paste key here', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
+        input.setAttribute('autocorrect', 'off'); input.setAttribute('data-1p-ignore', ''); input.setAttribute('data-lpignore', 'true');
+        const save = el('button', { type: 'button', textContent: 'Save', style: 'flex:0 0 auto' });
+        save.onclick = async () => {
+          if (!input.value.trim()) return;
+          save.disabled = true; status.className = 'mut'; status.textContent = key.name === 'XAI_API_KEY' ? 'Checking with xAI…' : 'Saving…';
+          try {
+            const r = await api('/api/keys', { method: 'PUT', body: JSON.stringify({ name: key.name, value: input.value }) });
+            input.value = '';
+            status.className = 'mut ok'; status.textContent = r.verified ? '✓ Saved, and xAI confirmed it works' : '✓ Saved' + (r.note ? ` (${r.note})` : '');
+            boot();
+          } catch (err) { status.className = 'err'; status.textContent = err.message; }
+          save.disabled = false;
+        };
+        row.append(el('div', { className: 'row', style: 'align-items:center' }, input, save));
+        if (key.set) row.append(el('button', { className: 'ghost', type: 'button', textContent: 'Remove', style: 'margin-top:4px',
+          onclick: async () => { if (!confirm(`Remove the ${key.label}?`)) return; try { await api('/api/keys', { method: 'PUT', body: JSON.stringify({ name: key.name, value: '' }) }); loadKeys(); boot(); } catch (err) { alert(err.message); } } }));
+      }
+      box.append(row);
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+
+/* settings: team (owner) */
+function showTemp(name, username, temp) {
+  const copy = el('button', { type: 'button', className: 'ghost full', textContent: 'Copy sign-in details' });
+  const text = `Ops AI sign-in\n${location.origin}\nUsername: ${username}\nTemporary password: ${temp}\n(You'll pick your own password after signing in.)`;
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied ✓'; } catch { copy.textContent = 'Press and hold the password to copy'; } };
+  $('#tempBox').replaceChildren(el('div', { className: 'keyrow' },
+    el('b', { textContent: `Temporary password for ${name} (@${username})` }),
+    el('div', { className: 'mut', textContent: "Give this to them in person or by text. It's shown only once. They'll choose their own password when they first sign in." }),
+    el('div', { className: 'temp', textContent: temp }), copy));
+  $('#tempBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function loadTeam() {
+  const box = $('#team');
+  try {
+    const users = await api('/api/users');
+    box.replaceChildren();
+    for (const u of users) {
+      const self = u.id === me?.id;
+      const info = `@${u.username} · ${u.role}${u.active ? '' : ' · access off'}${u.mustChangePassword ? ' · hasn’t set a password yet' : ''}${self ? ' · you' : ''}`;
+      const acts = el('div', { className: 'acts' });
+      const act = (label, fn) => acts.append(el('button', { type: 'button', className: 'ghost', textContent: label, onclick: async () => { try { await fn(); loadTeam(); } catch (e) { alert(e.message); } } }));
+      if (!self) {
+        act('Reset password', async () => { if (!confirm(`Reset ${u.name}'s password? They'll be signed out.`)) return; const r = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' }); showTemp(u.name, u.username, r.tempPassword); });
+        act(u.role === 'owner' ? 'Make staff' : 'Make owner', () => api(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify({ role: u.role === 'owner' ? 'staff' : 'owner' }) }));
+        act(u.active ? 'Turn off access' : 'Turn on access', async () => { if (u.active && !confirm(`Turn off ${u.name}'s access? They'll be signed out right away.`)) return; await api(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify({ active: !u.active }) }); });
+      }
+      box.append(el('div', { className: 'keyrow' }, el('b', { textContent: u.name }), el('div', { className: 'mut', textContent: info }), ...(self ? [] : [acts])));
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+$('#addForm').onsubmit = async (e) => {
+  e.preventDefault(); $('#addErr').textContent = '';
+  try {
+    const r = await api('/api/users', { method: 'POST', body: JSON.stringify({ name: $('#an').value, username: $('#au').value, role: $('#ar').value }) });
+    showTemp(r.user.name, r.user.username, r.tempPassword); $('#an').value = $('#au').value = ''; loadTeam();
+  } catch (err) { $('#addErr').textContent = err.message; }
+};
+
+/* settings: my password */
+$('#pwForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('/api/password', { method: 'PUT', body: JSON.stringify({ current: $('#pcur').value, next: $('#pnew').value }) });
+    $('#pcur').value = $('#pnew').value = ''; $('#pOk').textContent = 'Password changed ✓. Your other devices were signed out.'; }
+  catch (err) { $('#pOk').textContent = err.message; }
+};
+
+/* settings: connected apps (owners connect; staff see status) */
+async function loadConns() {
+  const box = $('#clist');
+  try {
+    const c = await api('/api/connectors');
+    if (!c.enabled) { box.textContent = me?.role === 'owner' ? 'Off. Paste your Composio key in Keys above to turn on Gmail, Calendar, Sheets and more.' : 'Off. An owner can turn this on.'; return; }
+    box.replaceChildren(el('div', { textContent: c.allowWrites ? 'Can read and act (asks before sending)' : 'Read-only: the bot drafts, staff send' }));
+    for (const t of c.toolkits) {
+      const row = el('div', { className: 'row', style: 'align-items:center;margin-top:8px' }, el('div', { textContent: `${t.toolkit} ${t.connected ? '✓ connected' : ''}` }));
+      if (!t.connected && me?.role === 'owner') row.append(el('button', { className: 'ghost', type: 'button', textContent: 'Connect', style: 'flex:0 0 auto',
+        // Same-tab navigation: iOS Safari blocks window.open() that happens after an await.
+        onclick: async (e) => { e.target.disabled = true; try { const r = await api(`/api/connectors/${t.toolkit}/connect`, { method: 'POST' }); location.href = r.url; } catch (err) { alert(err.message); e.target.disabled = false; } } }));
+      box.append(row);
+    }
+  } catch (e) { box.textContent = e.message; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#set').classList.contains('on')) loadConns(); });
+
+/* Direct links: /#keys and /#settings open Settings (Keys is the first card for owners), /#calls and /#today their tabs */
+function openFromLink() {
+  const t = { '#keys': 'set', '#settings': 'set', '#team': 'set', '#calls': 'jobs', '#today': 'brief' }[location.hash];
+  if (t) tab(t);
+}
+window.addEventListener('hashchange', openFromLink);
+
+async function boot() {
+  drawChat();
+  try {
+    const s = await (await fetch('/api/status')).json();
+    $('#upgradeNote').hidden = !s.legacyUpgrade;
+    if (s.setupNeeded) {
+      if (!s.setupAvailable) { showLogin('Setup not finished: the server has no setup code. Ask whoever hosts it.'); return; }
+      show('setup'); return;
+    }
+  } catch {}
+  try {
+    const i = await api('/api/info');
+    me = i.user;
+    document.body.classList.toggle('is-owner', me.role === 'owner');
+    show(null);
+    $('#mode').textContent = [i.ai ? 'Grok on' : 'Grok off', i.connectors ? 'Apps on' : null, i.servicetitan ? 'ServiceTitan on' : null].filter(Boolean).join(' · ');
+    $('#sys').textContent = `Signed in as ${me.name} (@${me.username}, ${me.role})\nAI: ${i.ai ? 'Grok (' + i.model + ')' : 'off' + (me.role === 'owner' ? ' — paste your xAI key in Keys' : '')}\nStorage: ${i.storage}\nServiceTitan: ${i.servicetitan || 'off'}\nConnected apps: ${i.connectors ? 'on' : 'off'}`;
+    openFromLink();
+  } catch (e) { if (!/sign in|password/i.test(e.message)) $('#mode').textContent = e.message; }
+}
+boot();
+</script>
+</body></html>
